@@ -2,12 +2,15 @@ import streamlit as st
 import json
 import re
 from google import genai
+
 # =====================================
 # LOAD NCERT CHAPTER DATABASE
 # =====================================
 
 with open("chapters.json", "r", encoding="utf-8") as file:
     NCERT_CHAPTERS = json.load(file)
+
+
 # =====================================
 # PAGE CONFIGURATION
 # =====================================
@@ -20,29 +23,16 @@ st.set_page_config(
 
 MODEL_NAME = "gemini-3.8-flash"
 
+
 # =====================================
 # SUBJECT DATABASE
 # =====================================
 
 SUBJECTS_BY_CLASS = {
 
-    "6": [
-        "Science",
-        "Mathematics",
-        "Social Science",
-        "English",
-        "Hindi",
-        "Sanskrit"
-    ],
+    "6": list(NCERT_CHAPTERS.get("6", {}).keys()),
 
-    "7": [
-        "Science",
-        "Mathematics",
-        "Social Science",
-        "English",
-        "Hindi",
-        "Sanskrit"
-    ],
+    "7": list(NCERT_CHAPTERS.get("7", {}).keys()),
 
     "8": [
         "Science",
@@ -129,7 +119,7 @@ def get_chapters(class_name, subject, api_key):
     1. Use the latest applicable NCERT textbook.
     2. Do not mix old and new textbook editions.
     3. Do not invent chapter names.
-    4. If you are uncertain, return an empty list.
+    4. If uncertain, return an empty list.
     5. Return only valid JSON.
 
     Required format:
@@ -150,8 +140,11 @@ def get_chapters(class_name, subject, api_key):
 
     text = response.text.strip()
 
-    # Remove possible Markdown formatting
-    text = re.sub(r"```json|```", "", text).strip()
+    text = re.sub(
+        r"```json|```",
+        "",
+        text
+    ).strip()
 
     data = json.loads(text)
 
@@ -179,6 +172,7 @@ st.write(
     "using Artificial Intelligence."
 )
 
+
 # =====================================
 # API KEY
 # =====================================
@@ -188,25 +182,28 @@ api_key = st.sidebar.text_input(
     type="password"
 )
 
+
 # =====================================
 # STUDENT INFORMATION
 # =====================================
 
 st.header("🎓 Student Information")
 
-# CLASS SELECTION
-
 class_name = st.selectbox(
     "Select Class",
     ["6", "7", "8", "9", "10", "11", "12"]
 )
 
+
+# =====================================
 # SUBJECT SELECTION
+# =====================================
 
 subject = st.selectbox(
     "Select Subject",
-    SUBJECTS_BY_CLASS[class_name]
+    SUBJECTS_BY_CLASS.get(class_name, [])
 )
+
 
 # =====================================
 # AUTOMATIC CHAPTER SELECTION
@@ -216,63 +213,128 @@ st.header("📖 Chapter Selection")
 
 chapter = ""
 
-if not api_key:
+# CLASS 6 AND 7: JSON DATABASE
 
-    st.info(
-        "Enter your Gemini API Key in the sidebar "
-        "to load chapter names automatically."
-    )
+if class_name in ["6", "7"]:
+
+    chapters = NCERT_CHAPTERS.get(
+        class_name, {}
+    ).get(subject, [])
+
+    if chapters:
+
+        st.success(
+            f"{len(chapters)} chapters loaded successfully!"
+        )
+
+        chapter_options = (
+            ["Select Chapter"]
+            + chapters
+            + ["Other / Enter Manually"]
+        )
+
+        selected_chapter = st.selectbox(
+            "Select Chapter",
+            chapter_options
+        )
+
+        if selected_chapter == "Other / Enter Manually":
+
+            chapter = st.text_input(
+                "Enter Chapter Name"
+            )
+
+        elif selected_chapter != "Select Chapter":
+
+            chapter = selected_chapter
+
+    else:
+
+        st.warning(
+            "No chapters found for this subject."
+        )
+
+        chapter = st.text_input(
+            "Enter Chapter Name"
+        )
+
+
+# OTHER CLASSES: GEMINI AI
 
 else:
 
-    try:
+    if not api_key:
 
-        with st.spinner(
-            f"Loading {subject} chapters for Class {class_name}..."
-        ):
+        st.info(
+            "Enter your Gemini API Key in the sidebar "
+            "to load chapter names automatically."
+        )
 
-            chapters = get_chapters(
-                class_name,
-                subject,
-                api_key
-            )
+        chapter = st.text_input(
+            "Enter Chapter Name"
+        )
 
-        if chapters:
+    else:
 
-            st.success(
-                f"{len(chapters)} chapter suggestions loaded."
-            )
+        try:
 
-            st.warning(
-                "AI-generated chapter suggestions may need "
-                "verification against the official NCERT textbook."
-            )
+            with st.spinner(
+                f"Loading {subject} chapters for Class {class_name}..."
+            ):
 
-            chapter_options = (
-                ["Select Chapter"]
-                + chapters
-                + ["Other / Enter Manually"]
-            )
+                chapters = get_chapters(
+                    class_name,
+                    subject,
+                    api_key
+                )
 
-            selected_chapter = st.selectbox(
-                "Select Chapter",
-                chapter_options
-            )
+            if chapters:
 
-            if selected_chapter == "Other / Enter Manually":
+                st.success(
+                    f"{len(chapters)} chapter suggestions loaded."
+                )
+
+                st.warning(
+                    "AI-generated chapter suggestions may need "
+                    "verification against the official NCERT textbook."
+                )
+
+                chapter_options = (
+                    ["Select Chapter"]
+                    + chapters
+                    + ["Other / Enter Manually"]
+                )
+
+                selected_chapter = st.selectbox(
+                    "Select Chapter",
+                    chapter_options
+                )
+
+                if selected_chapter == "Other / Enter Manually":
+
+                    chapter = st.text_input(
+                        "Enter Chapter Name"
+                    )
+
+                elif selected_chapter != "Select Chapter":
+
+                    chapter = selected_chapter
+
+            else:
+
+                st.warning(
+                    "Chapter list could not be verified. "
+                    "Please enter the chapter manually."
+                )
 
                 chapter = st.text_input(
                     "Enter Chapter Name"
                 )
 
-            elif selected_chapter != "Select Chapter":
-
-                chapter = selected_chapter
-
-        else:
+        except Exception as e:
 
             st.warning(
-                "Chapter list could not be verified. "
+                "Automatic chapter loading failed. "
                 "Please enter the chapter manually."
             )
 
@@ -280,19 +342,8 @@ else:
                 "Enter Chapter Name"
             )
 
-    except Exception as e:
-
-        st.warning(
-            "Automatic chapter loading failed. "
-            "Please enter the chapter manually."
-        )
-
-        chapter = st.text_input(
-            "Enter Chapter Name"
-        )
-
-        with st.expander("Technical Details"):
-            st.code(str(e))
+            with st.expander("Technical Details"):
+                st.code(str(e))
 
 
 # =====================================
@@ -303,6 +354,7 @@ difficulty = st.selectbox(
     "Select Difficulty",
     ["Easy", "Medium", "Hard"]
 )
+
 
 # =====================================
 # QUESTION TYPE
@@ -318,6 +370,7 @@ question_type = st.selectbox(
     ]
 )
 
+
 # =====================================
 # NUMBER OF QUESTIONS
 # =====================================
@@ -328,6 +381,7 @@ number = st.slider(
     30,
     10
 )
+
 
 # =====================================
 # NCERT CHAPTER CONTENT
@@ -345,6 +399,7 @@ st.caption(
     "Chapter content is optional. "
     "AI can also generate questions without it."
 )
+
 
 # =====================================
 # GENERATE QUESTIONS
@@ -462,8 +517,6 @@ if st.button("🚀 Generate Questions"):
                     )
 
                 else:
-
-                    # SUCCESS
 
                     st.success(
                         "Questions Generated Successfully!"
