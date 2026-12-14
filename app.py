@@ -2,7 +2,12 @@ import streamlit as st
 import json
 import re
 from google import genai
+# =====================================
+# LOAD NCERT CHAPTER DATABASE
+# =====================================
 
+with open("chapters.json", "r", encoding="utf-8") as file:
+    NCERT_CHAPTERS = json.load(file)
 # =====================================
 # PAGE CONFIGURATION
 # =====================================
