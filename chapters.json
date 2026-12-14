@@ -1,28 +1,20 @@
-{
-  "6": {
+"6": {
     "Science": [
-      "Chapter 1",
-      "Chapter 2",
-      "Chapter 3"
+        "Components of Food",
+        "Sorting Materials and Groups",
+        "Separation of Substances",
+        "Getting to Know Plants",
+        "Body Movement",
+        "The Living Organisms – Characteristics and Habitats",
+        "Motion and Measurement of Distances",
+        "Light, Shadows and Reflections",
+        "Electricity and Circuits",
+        "Fun with Magnets",
+        "Air Around Us"
     ],
-    "Mathematics": [
-      "Chapter 1",
-      "Chapter 2"
-    ]
-  },
-  "7": {
-    "Science": [
-      "Chapter 1",
-      "Chapter 2"
-    ]
-  },
-  "10": {
-    "Science": [
-      "Chemical Reactions and Equations",
-      "Acids, Bases and Salts",
-      "Metals and Non-metals",
-      "Carbon and Its Compounds",
-      "Life Processes"
-    ]
-  }
+    "Mathematics": [],
+    "Social Science": [],
+    "English": [],
+    "Hindi": [],
+    "Sanskrit": []
 }
