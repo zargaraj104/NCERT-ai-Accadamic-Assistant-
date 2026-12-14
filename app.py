@@ -1,57 +1,307 @@
 import streamlit as st
+import json
+import re
 from google import genai
 
-# Page Configuration
+# =====================================
+# PAGE CONFIGURATION
+# =====================================
+
 st.set_page_config(
     page_title="NCERT AI Academic Assistant",
     page_icon="📚",
     layout="wide"
 )
 
-# Title
+MODEL_NAME = "gemini-3.8-flash"
+
+# =====================================
+# SUBJECT DATABASE
+# =====================================
+
+SUBJECTS_BY_CLASS = {
+
+    "6": [
+        "Science",
+        "Mathematics",
+        "Social Science",
+        "English",
+        "Hindi",
+        "Sanskrit"
+    ],
+
+    "7": [
+        "Science",
+        "Mathematics",
+        "Social Science",
+        "English",
+        "Hindi",
+        "Sanskrit"
+    ],
+
+    "8": [
+        "Science",
+        "Mathematics",
+        "Social Science",
+        "English",
+        "Hindi",
+        "Sanskrit"
+    ],
+
+    "9": [
+        "Science",
+        "Mathematics",
+        "Social Science",
+        "English",
+        "Hindi"
+    ],
+
+    "10": [
+        "Science",
+        "Mathematics",
+        "Social Science",
+        "English",
+        "Hindi"
+    ],
+
+    "11": [
+        "Physics",
+        "Chemistry",
+        "Biology",
+        "Mathematics",
+        "English",
+        "History",
+        "Geography",
+        "Political Science",
+        "Economics",
+        "Accountancy",
+        "Business Studies",
+        "Sociology",
+        "Psychology",
+        "Computer Science"
+    ],
+
+    "12": [
+        "Physics",
+        "Chemistry",
+        "Biology",
+        "Mathematics",
+        "English",
+        "History",
+        "Geography",
+        "Political Science",
+        "Economics",
+        "Accountancy",
+        "Business Studies",
+        "Sociology",
+        "Psychology",
+        "Computer Science"
+    ]
+}
+
+
+# =====================================
+# AI CHAPTER GENERATOR
+# =====================================
+
+@st.cache_data(ttl=86400, show_spinner=False)
+def get_chapters(class_name, subject, api_key):
+
+    client = genai.Client(api_key=api_key)
+
+    prompt = f"""
+    You are an NCERT textbook curriculum assistant.
+
+    Class: {class_name}
+    Subject: {subject}
+    Academic Session: 2026-27
+    Medium: English
+
+    Generate the chapter names from the relevant
+    NCERT textbook for this class and subject.
+
+    IMPORTANT:
+    1. Use the latest applicable NCERT textbook.
+    2. Do not mix old and new textbook editions.
+    3. Do not invent chapter names.
+    4. If you are uncertain, return an empty list.
+    5. Return only valid JSON.
+
+    Required format:
+
+    {{
+        "chapters": [
+            "Chapter 1",
+            "Chapter 2",
+            "Chapter 3"
+        ]
+    }}
+    """
+
+    response = client.models.generate_content(
+        model=MODEL_NAME,
+        contents=prompt
+    )
+
+    text = response.text.strip()
+
+    # Remove possible Markdown formatting
+    text = re.sub(r"```json|```", "", text).strip()
+
+    data = json.loads(text)
+
+    chapters = data.get("chapters", [])
+
+    return [
+        str(chapter).strip()
+        for chapter in chapters
+        if str(chapter).strip()
+    ]
+
+
+# =====================================
+# TITLE
+# =====================================
+
 st.title("📚 NCERT AI Academic Assistant")
-st.subheader("AI Powered NCERT Question Bank Generator")
+
+st.subheader(
+    "AI Powered NCERT Question Bank Generator"
+)
 
 st.write(
     "Generate NCERT-based questions for students "
     "using Artificial Intelligence."
 )
 
-# API Key
+# =====================================
+# API KEY
+# =====================================
+
 api_key = st.sidebar.text_input(
     "Enter Gemini API Key",
     type="password"
 )
 
-# Student Details
+# =====================================
+# STUDENT INFORMATION
+# =====================================
+
 st.header("🎓 Student Information")
+
+# CLASS SELECTION
 
 class_name = st.selectbox(
     "Select Class",
     ["6", "7", "8", "9", "10", "11", "12"]
 )
 
+# SUBJECT SELECTION
+
 subject = st.selectbox(
     "Select Subject",
-    [
-        "Science",
-        "Mathematics",
-        "Physics",
-        "Chemistry",
-        "Biology",
-        "History",
-        "Geography",
-        "English",
-        "Political Science"
-    ]
+    SUBJECTS_BY_CLASS[class_name]
 )
 
-chapter = st.text_input("Enter Chapter Name")
+# =====================================
+# AUTOMATIC CHAPTER SELECTION
+# =====================================
+
+st.header("📖 Chapter Selection")
+
+chapter = ""
+
+if not api_key:
+
+    st.info(
+        "Enter your Gemini API Key in the sidebar "
+        "to load chapter names automatically."
+    )
+
+else:
+
+    try:
+
+        with st.spinner(
+            f"Loading {subject} chapters for Class {class_name}..."
+        ):
+
+            chapters = get_chapters(
+                class_name,
+                subject,
+                api_key
+            )
+
+        if chapters:
+
+            st.success(
+                f"{len(chapters)} chapter suggestions loaded."
+            )
+
+            st.warning(
+                "AI-generated chapter suggestions may need "
+                "verification against the official NCERT textbook."
+            )
+
+            chapter_options = (
+                ["Select Chapter"]
+                + chapters
+                + ["Other / Enter Manually"]
+            )
+
+            selected_chapter = st.selectbox(
+                "Select Chapter",
+                chapter_options
+            )
+
+            if selected_chapter == "Other / Enter Manually":
+
+                chapter = st.text_input(
+                    "Enter Chapter Name"
+                )
+
+            elif selected_chapter != "Select Chapter":
+
+                chapter = selected_chapter
+
+        else:
+
+            st.warning(
+                "Chapter list could not be verified. "
+                "Please enter the chapter manually."
+            )
+
+            chapter = st.text_input(
+                "Enter Chapter Name"
+            )
+
+    except Exception as e:
+
+        st.warning(
+            "Automatic chapter loading failed. "
+            "Please enter the chapter manually."
+        )
+
+        chapter = st.text_input(
+            "Enter Chapter Name"
+        )
+
+        with st.expander("Technical Details"):
+            st.code(str(e))
+
+
+# =====================================
+# DIFFICULTY
+# =====================================
 
 difficulty = st.selectbox(
     "Select Difficulty",
     ["Easy", "Medium", "Hard"]
 )
+
+# =====================================
+# QUESTION TYPE
+# =====================================
 
 question_type = st.selectbox(
     "Question Type",
@@ -63,12 +313,21 @@ question_type = st.selectbox(
     ]
 )
 
+# =====================================
+# NUMBER OF QUESTIONS
+# =====================================
+
 number = st.slider(
     "Number of Questions",
-    5, 30, 10
+    5,
+    30,
+    10
 )
 
-# NCERT Content
+# =====================================
+# NCERT CHAPTER CONTENT
+# =====================================
+
 st.header("📖 NCERT Chapter Content")
 
 chapter_content = st.text_area(
@@ -77,65 +336,84 @@ chapter_content = st.text_area(
     placeholder="Paste chapter content here..."
 )
 
-# Generate Button
+st.caption(
+    "Chapter content is optional. "
+    "AI can also generate questions without it."
+)
+
+# =====================================
+# GENERATE QUESTIONS
+# =====================================
+
 if st.button("🚀 Generate Questions"):
 
     if not api_key:
-        st.error("Please enter your Gemini API Key.")
+
+        st.error(
+            "Please enter your Gemini API Key."
+        )
 
     elif not chapter.strip():
-        st.warning("Please enter chapter name.")
+
+        st.warning(
+            "Please select or enter a chapter name."
+        )
 
     else:
+
         try:
-            with st.spinner("AI is generating questions..."):
 
-                client = genai.Client(api_key=api_key)
+            with st.spinner(
+                "AI is generating your question paper..."
+            ):
 
-                # Check Chapter Context
+                client = genai.Client(
+                    api_key=api_key
+                )
+
+                # CONTEXT CHECK
+
                 if chapter_content.strip():
 
                     context_instruction = f"""
-                    Use the following NCERT chapter content
+                    Use the supplied NCERT chapter content
                     as the primary source.
 
-                    Base questions on the supplied content.
                     Do not introduce unsupported facts.
 
                     NCERT CONTENT:
+
                     {chapter_content}
                     """
 
                     source_message = (
-                        "Questions generated using provided "
-                        "NCERT chapter content."
+                        "Generated using provided NCERT content."
                     )
 
                 else:
 
                     context_instruction = """
-                    No NCERT chapter content has been provided.
+                    No chapter content was provided.
 
-                    Use your internal subject knowledge to
-                    generate NCERT-aligned questions.
+                    Use your subject knowledge to generate
+                    NCERT-aligned questions.
 
-                    Follow the prescribed NCERT syllabus,
-                    concepts and learning objectives for
-                    the selected class, subject and chapter.
+                    Follow the selected class, subject,
+                    chapter and applicable syllabus.
 
-                    Do not claim that you accessed the
+                    Do not claim to have accessed the
                     original NCERT textbook.
 
-                    If any information is uncertain,
-                    avoid inventing facts.
+                    Avoid inventing facts.
                     """
 
                     source_message = (
-                        "Chapter context unavailable. "
-                        "Questions generated using AI knowledge."
+                        "Generated using AI knowledge "
+                        "because chapter context was unavailable."
                     )
 
-                # Question Generation Prompt
+                # QUESTION PAPER PROMPT
+
                 prompt = f"""
                 You are an expert NCERT AI Academic Assistant.
 
@@ -148,43 +426,74 @@ if st.button("🚀 Generate Questions"):
 
                 {context_instruction}
 
-                Generate a high-quality question bank with:
+                Generate a professional question bank.
+
+                REQUIREMENTS:
 
                 1. Clear question numbering.
                 2. Correct answers.
                 3. MCQ options wherever required.
                 4. Explanations for answers.
-                5. Appropriate difficulty level.
+                5. Appropriate difficulty.
                 6. NCERT-aligned concepts.
                 7. No repeated questions.
+                8. Suitable for the selected class.
+                9. Include marks for each question.
+                10. Add a separate answer key.
 
-                Make sure the questions are suitable
-                for the selected class.
+                Generate exactly {number} questions.
                 """
 
                 response = client.models.generate_content(
-                    model="gemini-3.8-flash",
+                    model=MODEL_NAME,
                     contents=prompt
                 )
 
-                st.success("Questions Generated Successfully!")
+                if not response.text:
 
-                st.info(source_message)
+                    st.error(
+                        "AI returned an empty response. "
+                        "Please try again."
+                    )
 
-                st.header("📝 Generated Question Bank")
+                else:
 
-                st.markdown(response.text)
+                    # SUCCESS
 
-                st.download_button(
-                    label="⬇️ Download Question Bank",
-                    data=response.text,
-                    file_name="NCERT_Question_Bank.txt",
-                    mime="text/plain"
-                )
+                    st.success(
+                        "Questions Generated Successfully!"
+                    )
+
+                    st.info(source_message)
+
+                    st.header(
+                        "📝 Generated Question Bank"
+                    )
+
+                    st.markdown(
+                        response.text
+                    )
+
+                    # DOWNLOAD
+
+                    st.download_button(
+                        label="⬇️ Download Question Bank",
+                        data=response.text,
+                        file_name="NCERT_Question_Bank.txt",
+                        mime="text/plain"
+                    )
 
         except Exception as e:
-            st.error(f"Error: {e}")
-# Footer
+
+            st.error(
+                f"Error: {e}"
+            )
+
+
+# =====================================
+# FOOTER
+# =====================================
+
 st.divider()
 
 st.caption(
