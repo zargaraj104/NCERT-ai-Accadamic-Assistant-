@@ -86,17 +86,58 @@ if st.button("🚀 Generate Questions"):
     elif not chapter.strip():
         st.warning("Please enter chapter name.")
 
-    elif not chapter_content.strip():
-        st.warning("Please paste NCERT chapter content.")
-
     else:
         try:
             with st.spinner("AI is generating questions..."):
 
                 client = genai.Client(api_key=api_key)
 
+                # Check Chapter Context
+                if chapter_content.strip():
+
+                    context_instruction = f"""
+                    Use the following NCERT chapter content
+                    as the primary source.
+
+                    Base questions on the supplied content.
+                    Do not introduce unsupported facts.
+
+                    NCERT CONTENT:
+                    {chapter_content}
+                    """
+
+                    source_message = (
+                        "Questions generated using provided "
+                        "NCERT chapter content."
+                    )
+
+                else:
+
+                    context_instruction = """
+                    No NCERT chapter content has been provided.
+
+                    Use your internal subject knowledge to
+                    generate NCERT-aligned questions.
+
+                    Follow the prescribed NCERT syllabus,
+                    concepts and learning objectives for
+                    the selected class, subject and chapter.
+
+                    Do not claim that you accessed the
+                    original NCERT textbook.
+
+                    If any information is uncertain,
+                    avoid inventing facts.
+                    """
+
+                    source_message = (
+                        "Chapter context unavailable. "
+                        "Questions generated using AI knowledge."
+                    )
+
+                # Question Generation Prompt
                 prompt = f"""
-                You are an expert NCERT question paper generator.
+                You are an expert NCERT AI Academic Assistant.
 
                 Class: {class_name}
                 Subject: {subject}
@@ -105,19 +146,20 @@ if st.button("🚀 Generate Questions"):
                 Question Type: {question_type}
                 Number of Questions: {number}
 
-                IMPORTANT:
-                Use only the NCERT content provided below.
-                Do not invent facts outside the supplied text.
-                If the content is insufficient, mention that.
+                {context_instruction}
 
-                Generate questions with:
-                1. Clear numbering
-                2. Correct answers
-                3. MCQ options wherever required
-                4. Explanations for answers
+                Generate a high-quality question bank with:
 
-                NCERT CONTENT:
-                {chapter_content}
+                1. Clear question numbering.
+                2. Correct answers.
+                3. MCQ options wherever required.
+                4. Explanations for answers.
+                5. Appropriate difficulty level.
+                6. NCERT-aligned concepts.
+                7. No repeated questions.
+
+                Make sure the questions are suitable
+                for the selected class.
                 """
 
                 response = client.models.generate_content(
@@ -126,6 +168,8 @@ if st.button("🚀 Generate Questions"):
                 )
 
                 st.success("Questions Generated Successfully!")
+
+                st.info(source_message)
 
                 st.header("📝 Generated Question Bank")
 
@@ -140,7 +184,6 @@ if st.button("🚀 Generate Questions"):
 
         except Exception as e:
             st.error(f"Error: {e}")
-
 # Footer
 st.divider()
 
