@@ -1,20 +1,85 @@
-"6": {
+{
+  "6": {
     "Science": [
-        "Components of Food",
-        "Sorting Materials and Groups",
-        "Separation of Substances",
-        "Getting to Know Plants",
-        "Body Movement",
-        "The Living Organisms – Characteristics and Habitats",
-        "Motion and Measurement of Distances",
-        "Light, Shadows and Reflections",
-        "Electricity and Circuits",
-        "Fun with Magnets",
-        "Air Around Us"
+      "Components of Food",
+      "Sorting Materials and Groups",
+      "Separation of Substances",
+      "Getting to Know Plants",
+      "Body Movement",
+      "The Living Organisms – Characteristics and Habitats",
+      "Motion and Measurement of Distances",
+      "Light, Shadows and Reflections",
+      "Electricity and Circuits",
+      "Fun with Magnets",
+      "Air Around Us"
     ],
-    "Mathematics": [],
-    "Social Science": [],
-    "English": [],
-    "Hindi": [],
-    "Sanskrit": []
+
+    "Mathematics": [
+      "Patterns in Mathematics",
+      "Lines and Angles",
+      "Number Play",
+      "Data Handling and Presentation",
+      "Prime Time",
+      "Perimeter and Area",
+      "Fractions",
+      "Playing with Constructions",
+      "Symmetry",
+      "The Other Side of Zero"
+    ],
+
+    "Social Science": [
+      "Locating Places on the Earth",
+      "Oceans and Continents",
+      "Landforms and Life",
+      "Timeline and Sources of History",
+      "India, That Is Bharat",
+      "The Beginnings of Indian Civilisation",
+      "India's Cultural Roots",
+      "Unity in Diversity, or Many in the One",
+      "Family and Community",
+      "Grassroots Democracy – Part 1: Governance",
+      "Grassroots Democracy – Part 2: Local Government in Rural Areas",
+      "Grassroots Democracy – Part 3: Local Government in Urban Areas",
+      "The Value of Work",
+      "Economic Activities Around Us"
+    ],
+
+    "English": [
+      "A Bottle of Dew",
+      "The Raven and the Fox",
+      "Rama to the Rescue",
+      "The Unlikely Best Friends",
+      "A Friend's Prayer",
+      "The Chair",
+      "Neem Baba",
+      "What a Bird Thought",
+      "Spices that Heal Us",
+      "Ho! The Sun!",
+      "Chopra",
+      "The Kites",
+      "Your Turn",
+      "Hamara Bharat—Incredible India!",
+      "Ila Sachani: Embroidering Dreams with her Feet",
+      "National War Memorial"
+    ],
+
+    "Urdu": [
+      "Dua (نظم دعا)",
+      "Chidiya ka Ghonsla (سبق چڑیا کا گھونسلا)",
+      "Faslon ke Tyohar (سبق فصلوں کے تہوار)",
+      "Aab-e-Rawaan (نظم آبِ رواں)",
+      "Veer Abdul Hamid (سبق ویر عبدالحمید)",
+      "Ehsaan ka Badla Ehsaan (سبق احسان کا بدلہ احسان)",
+      "Mehnat ki Azmat (ڈراما محنت کی عظمت)",
+      "Meri Qaum (سبق میری قوم)",
+      "Ek Pauda aur Ghaas (نظم ایک پودا اور گھاس)",
+      "Pencil ki Kahani (سبق پنسل کی کہانی)",
+      "Ser ko Sawa Ser (سبق سیر کو سوا سیر)",
+      "Payam-e-Amal (نظم پیامِ عمل)",
+      "Missile Man (سبق میزائل مین)",
+      "Sehat aur Safai (سبق صحت اور صفائی)"
+    ],
+
+    
+  }
 }
