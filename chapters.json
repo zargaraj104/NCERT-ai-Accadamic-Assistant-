@@ -1,0 +1,28 @@
+{
+  "6": {
+    "Science": [
+      "Chapter 1",
+      "Chapter 2",
+      "Chapter 3"
+    ],
+    "Mathematics": [
+      "Chapter 1",
+      "Chapter 2"
+    ]
+  },
+  "7": {
+    "Science": [
+      "Chapter 1",
+      "Chapter 2"
+    ]
+  },
+  "10": {
+    "Science": [
+      "Chemical Reactions and Equations",
+      "Acids, Bases and Salts",
+      "Metals and Non-metals",
+      "Carbon and Its Compounds",
+      "Life Processes"
+    ]
+  }
+}
