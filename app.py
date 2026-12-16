@@ -1,193 +1,284 @@
 import streamlit as st
-from google import genai
+import sqlite3
+import random
 
-# Page Configuration
+# DATABASE CONNECTION
+conn = sqlite3.connect("teacher.db",
+                       check_same_thread=False)
+
+cur = conn.cursor()
+
+# CREATE TABLES
+cur.execute("""
+CREATE TABLE IF NOT EXISTS questions (
+id INTEGER PRIMARY KEY AUTOINCREMENT,
+class TEXT,
+subject TEXT,
+chapter TEXT,
+qtype TEXT,
+difficulty TEXT,
+question TEXT,
+marks INTEGER
+)
+""")
+
+cur.execute("""
+CREATE TABLE IF NOT EXISTS activities (
+id INTEGER PRIMARY KEY AUTOINCREMENT,
+class TEXT,
+subject TEXT,
+unit TEXT,
+title TEXT,
+description TEXT,
+assessment TEXT,
+rubric TEXT
+)
+""")
+
+conn.commit()
+
+# PAGE DESIGN
 st.set_page_config(
-    page_title="NCERT AI Academic Assistant",
+    page_title="Smart Teacher Assistant",
     page_icon="📚",
     layout="wide"
 )
 
-# Title
-st.title("📚 NCERT AI Academic Assistant")
-st.subheader("AI Powered NCERT Question Bank Generator")
+st.title("📚 Smart Teacher Assistant")
+st.write("Question Bank & Activity Assessment System")
 
-st.write(
-    "Generate NCERT-based questions for students "
-    "using Artificial Intelligence."
+menu = st.sidebar.selectbox(
+    "Select Module",
+    ["Question Bank", "Generate Question Paper",
+     "Activity Bank", "Activity Assessment"]
 )
 
-# API Key
-api_key = st.sidebar.text_input(
-    "Enter Gemini API Key",
-    type="password"
-)
+# MODULE 1: ADD QUESTIONS
 
-# Student Details
-st.header("🎓 Student Information")
+if menu == "Question Bank":
 
-class_name = st.selectbox(
-    "Select Class",
-    ["6", "7", "8", "9", "10", "11", "12"]
-)
+    st.header("Add New Questions")
 
-subject = st.selectbox(
-    "Select Subject",
-    [
-        "Science",
-        "Mathematics",
-        "Physics",
-        "Chemistry",
-        "Biology",
-        "History",
-        "Geography",
-        "English",
-        "Political Science"
-    ]
-)
+    cls = st.selectbox(
+        "Select Class",
+        ["8th", "9th", "10th"]
+    )
 
-chapter = st.text_input("Enter Chapter Name")
+    subject = st.text_input("Enter Subject")
 
-difficulty = st.selectbox(
-    "Select Difficulty",
-    ["Easy", "Medium", "Hard"]
-)
+    chapter = st.text_input("Enter Chapter")
 
-question_type = st.selectbox(
-    "Question Type",
-    [
-        "Multiple Choice Questions (MCQ)",
-        "Short Answer Questions",
-        "Long Answer Questions",
-        "Mixed Questions"
-    ]
-)
+    qtype = st.selectbox(
+        "Question Type",
+        ["MCQ", "Short", "Long"]
+    )
 
-number = st.slider(
-    "Number of Questions",
-    5, 30, 10
-)
+    difficulty = st.selectbox(
+        "Difficulty",
+        ["Easy", "Medium", "Hard"]
+    )
 
-# NCERT Content
-st.header("📖 NCERT Chapter Content")
+    question = st.text_area("Enter Question")
 
-chapter_content = st.text_area(
-    "Paste your NCERT chapter text here",
-    height=200,
-    placeholder="Paste chapter content here..."
-)
+    marks = st.number_input(
+        "Enter Marks",
+        min_value=1,
+        max_value=20,
+        value=2
+    )
 
-# Generate Button
-if st.button("🚀 Generate Questions"):
+    if st.button("Save Question"):
 
-    if not api_key:
-        st.error("Please enter your Gemini API Key.")
+        cur.execute("""
+        INSERT INTO questions
+        (class, subject, chapter, qtype,
+        difficulty, question, marks)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+        """, (
+            cls, subject, chapter, qtype,
+            difficulty, question, marks
+        ))
 
-    elif not chapter.strip():
-        st.warning("Please enter chapter name.")
+        conn.commit()
 
-    else:
-        try:
-            with st.spinner("AI is generating questions..."):
+        st.success("Question Saved Successfully!")
 
-                client = genai.Client(api_key=api_key)
+# MODULE 2: GENERATE PAPER
 
-                # Check Chapter Context
-                if chapter_content.strip():
+elif menu == "Generate Question Paper":
 
-                    context_instruction = f"""
-                    Use the following NCERT chapter content
-                    as the primary source.
+    st.header("Generate Question Paper")
 
-                    Base questions on the supplied content.
-                    Do not introduce unsupported facts.
+    cls = st.selectbox(
+        "Class",
+        ["8th", "9th", "10th"]
+    )
 
-                    NCERT CONTENT:
-                    {chapter_content}
-                    """
+    subject = st.text_input("Subject")
 
-                    source_message = (
-                        "Questions generated using provided "
-                        "NCERT chapter content."
-                    )
+    chapter = st.text_input("Chapter")
 
-                else:
+    qtype = st.selectbox(
+        "Question Type",
+        ["All", "MCQ", "Short", "Long"]
+    )
 
-                    context_instruction = """
-                    No NCERT chapter content has been provided.
+    difficulty = st.selectbox(
+        "Difficulty",
+        ["All", "Easy", "Medium", "Hard"]
+    )
 
-                    Use your internal subject knowledge to
-                    generate NCERT-aligned questions.
+    number = st.number_input(
+        "Number of Questions",
+        min_value=1,
+        max_value=100,
+        value=5
+    )
 
-                    Follow the prescribed NCERT syllabus,
-                    concepts and learning objectives for
-                    the selected class, subject and chapter.
+    if st.button("Generate Paper"):
 
-                    Do not claim that you accessed the
-                    original NCERT textbook.
+        query = """
+        SELECT question, marks FROM questions
+        WHERE class=? AND subject=? AND chapter=?
+        """
 
-                    If any information is uncertain,
-                    avoid inventing facts.
-                    """
+        values = [cls, subject, chapter]
 
-                    source_message = (
-                        "Chapter context unavailable. "
-                        "Questions generated using AI knowledge."
-                    )
+        if qtype != "All":
+            query += " AND qtype=?"
+            values.append(qtype)
 
-                # Question Generation Prompt
-                prompt = f"""
-                You are an expert NCERT AI Academic Assistant.
+        if difficulty != "All":
+            query += " AND difficulty=?"
+            values.append(difficulty)
 
-                Class: {class_name}
-                Subject: {subject}
-                Chapter: {chapter}
-                Difficulty: {difficulty}
-                Question Type: {question_type}
-                Number of Questions: {number}
+        cur.execute(query, values)
 
-                {context_instruction}
+        questions = cur.fetchall()
 
-                Generate a high-quality question bank with:
+        selected = random.sample(
+            questions,
+            min(number, len(questions))
+        )
 
-                1. Clear question numbering.
-                2. Correct answers.
-                3. MCQ options wherever required.
-                4. Explanations for answers.
-                5. Appropriate difficulty level.
-                6. NCERT-aligned concepts.
-                7. No repeated questions.
+        if selected:
 
-                Make sure the questions are suitable
-                for the selected class.
-                """
+            st.subheader("QUESTION PAPER")
 
-                response = client.models.generate_content(
-                    model="gemini-3.8-flash",
-                    contents=prompt
+            total = 0
+
+            for i, (q, marks) in enumerate(
+                selected, 1
+            ):
+
+                st.write(f"{i}. {q}")
+                st.write(f"Marks: {marks}")
+
+                total += marks
+
+            st.success(f"Total Marks: {total}")
+
+            paper = "\n".join(
+                f"{i}. {q} ({m} Marks)"
+                for i, (q, m) in enumerate(
+                    selected, 1
                 )
+            )
 
-                st.success("Questions Generated Successfully!")
+            st.download_button(
+                "Download Question Paper",
+                paper,
+                file_name="question_paper.txt"
+            )
 
-                st.info(source_message)
+        else:
+            st.warning("No questions found!")
 
-                st.header("📝 Generated Question Bank")
+# MODULE 3: ACTIVITY BANK
 
-                st.markdown(response.text)
+elif menu == "Activity Bank":
 
-                st.download_button(
-                    label="⬇️ Download Question Bank",
-                    data=response.text,
-                    file_name="NCERT_Question_Bank.txt",
-                    mime="text/plain"
-                )
+    st.header("Add Classroom Activity")
 
-        except Exception as e:
-            st.error(f"Error: {e}")
-# Footer
-st.divider()
+    cls = st.selectbox(
+        "Class",
+        ["8th", "9th", "10th"]
+    )
 
-st.caption(
-    "NCERT AI Academic Assistant | "
-    "Made for Students and Teachers"
-)
+    subject = st.text_input("Subject")
+
+    unit = st.text_input("Unit Name")
+
+    title = st.text_input("Activity Title")
+
+    description = st.text_area(
+        "Activity Instructions"
+    )
+
+    assessment = st.text_area(
+        "Assessment Questions"
+    )
+
+    rubric = st.text_area(
+        "Assessment Rubrics"
+    )
+
+    if st.button("Save Activity"):
+
+        cur.execute("""
+        INSERT INTO activities
+        (class, subject, unit, title,
+        description, assessment, rubric)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+        """, (
+            cls, subject, unit, title,
+            description, assessment, rubric
+        ))
+
+        conn.commit()
+
+        st.success("Activity Saved Successfully!")
+
+# MODULE 4: ACTIVITY ASSESSMENT
+
+elif menu == "Activity Assessment":
+
+    st.header("Activity & Assessment Generator")
+
+    cls = st.selectbox(
+        "Select Class",
+        ["8th", "9th", "10th"]
+    )
+
+    subject = st.text_input("Enter Subject")
+
+    unit = st.text_input("Enter Unit")
+
+    if st.button("Search Activity"):
+
+        cur.execute("""
+        SELECT title, description,
+        assessment, rubric
+        FROM activities
+        WHERE class=? AND subject=? AND unit=?
+        """, (cls, subject, unit))
+
+        results = cur.fetchall()
+
+        if results:
+
+            for title, desc, assess, rubric in results:
+
+                st.subheader(title)
+
+                st.write("Activity:")
+                st.write(desc)
+
+                st.write("Assessment Questions:")
+                st.write(assess)
+
+                st.write("Assessment Rubrics:")
+                st.write(rubric)
+
+        else:
+            st.warning("No Activity Found!")
