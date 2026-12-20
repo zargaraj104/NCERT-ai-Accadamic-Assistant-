@@ -1,284 +1,101 @@
 import streamlit as st
-import sqlite3
-import random
 
-# DATABASE CONNECTION
-conn = sqlite3.connect("teacher.db",
-                       check_same_thread=False)
-
-cur = conn.cursor()
-
-# CREATE TABLES
-cur.execute("""
-CREATE TABLE IF NOT EXISTS questions (
-id INTEGER PRIMARY KEY AUTOINCREMENT,
-class TEXT,
-subject TEXT,
-chapter TEXT,
-qtype TEXT,
-difficulty TEXT,
-question TEXT,
-marks INTEGER
-)
-""")
-
-cur.execute("""
-CREATE TABLE IF NOT EXISTS activities (
-id INTEGER PRIMARY KEY AUTOINCREMENT,
-class TEXT,
-subject TEXT,
-unit TEXT,
-title TEXT,
-description TEXT,
-assessment TEXT,
-rubric TEXT
-)
-""")
-
-conn.commit()
-
-# PAGE DESIGN
+# Page Configuration
 st.set_page_config(
-    page_title="Smart Teacher Assistant",
+    page_title="AI Educational Resource Generation System",
     page_icon="📚",
     layout="wide"
 )
 
-st.title("📚 Smart Teacher Assistant")
-st.write("Question Bank & Activity Assessment System")
+# Main Heading
+st.title("📚 AI-Based Educational Resource Generation System")
+
+st.subheader(
+    "An Educational Support System for Teachers of Classes VI–VIII"
+)
+
+st.write(
+    "This system supports teachers in question paper preparation, "
+    "activity-based learning, assessment and HPC implementation."
+)
+
+st.divider()
+
+# Sidebar
+st.sidebar.title("Navigation")
 
 menu = st.sidebar.selectbox(
     "Select Module",
-    ["Question Bank", "Generate Question Paper",
-     "Activity Bank", "Activity Assessment"]
+    [
+        "Home",
+        "Question Paper Generator",
+        "Activity Generator",
+        "Assessment Questions",
+        "Assessment Rubrics",
+        "HPC Support",
+        "Add Educational Content"
+    ]
 )
 
-# MODULE 1: ADD QUESTIONS
+# Home Page
+if menu == "Home":
 
-if menu == "Question Bank":
+    st.header("Welcome to the Educational Resource Generation System")
 
-    st.header("Add New Questions")
+    st.write("Select a module from the navigation menu.")
 
-    cls = st.selectbox(
-        "Select Class",
-        ["8th", "9th", "10th"]
+    col1, col2, col3 = st.columns(3)
+
+    with col1:
+        st.info("📄 Question Paper Generation")
+
+    with col2:
+        st.success("🎯 Activity Generation")
+
+    with col3:
+        st.warning("📊 Assessment and HPC Support")
+
+    st.subheader("Target Classes")
+
+    st.write("Class VI | Class VII | Class VIII")
+
+    st.subheader("Subjects Covered")
+
+    st.write(
+        "English | Urdu | Mathematics | Science | Social Studies"
     )
 
-    subject = st.text_input("Enter Subject")
+# Other Modules
+elif menu == "Question Paper Generator":
+    st.header("Question Paper Generator")
+    st.info("Question paper generation module will be developed here.")
 
-    chapter = st.text_input("Enter Chapter")
+elif menu == "Activity Generator":
+    st.header("Activity Generator")
+    st.info("Activity generation module will be developed here.")
 
-    qtype = st.selectbox(
-        "Question Type",
-        ["MCQ", "Short", "Long"]
+elif menu == "Assessment Questions":
+    st.header("Assessment Questions")
+    st.info("Assessment question generation module will be developed here.")
+
+elif menu == "Assessment Rubrics":
+    st.header("Assessment Rubrics")
+    st.info("Assessment rubric generation module will be developed here.")
+
+elif menu == "HPC Support":
+    st.header("Holistic Progress Card (HPC) Support")
+    st.info("HPC support module will be developed here.")
+
+elif menu == "Add Educational Content":
+    st.header("Add Educational Content")
+
+    content = st.text_area(
+        "Enter Educational Content",
+        height=200
     )
 
-    difficulty = st.selectbox(
-        "Difficulty",
-        ["Easy", "Medium", "Hard"]
-    )
-
-    question = st.text_area("Enter Question")
-
-    marks = st.number_input(
-        "Enter Marks",
-        min_value=1,
-        max_value=20,
-        value=2
-    )
-
-    if st.button("Save Question"):
-
-        cur.execute("""
-        INSERT INTO questions
-        (class, subject, chapter, qtype,
-        difficulty, question, marks)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-        """, (
-            cls, subject, chapter, qtype,
-            difficulty, question, marks
-        ))
-
-        conn.commit()
-
-        st.success("Question Saved Successfully!")
-
-# MODULE 2: GENERATE PAPER
-
-elif menu == "Generate Question Paper":
-
-    st.header("Generate Question Paper")
-
-    cls = st.selectbox(
-        "Class",
-        ["8th", "9th", "10th"]
-    )
-
-    subject = st.text_input("Subject")
-
-    chapter = st.text_input("Chapter")
-
-    qtype = st.selectbox(
-        "Question Type",
-        ["All", "MCQ", "Short", "Long"]
-    )
-
-    difficulty = st.selectbox(
-        "Difficulty",
-        ["All", "Easy", "Medium", "Hard"]
-    )
-
-    number = st.number_input(
-        "Number of Questions",
-        min_value=1,
-        max_value=100,
-        value=5
-    )
-
-    if st.button("Generate Paper"):
-
-        query = """
-        SELECT question, marks FROM questions
-        WHERE class=? AND subject=? AND chapter=?
-        """
-
-        values = [cls, subject, chapter]
-
-        if qtype != "All":
-            query += " AND qtype=?"
-            values.append(qtype)
-
-        if difficulty != "All":
-            query += " AND difficulty=?"
-            values.append(difficulty)
-
-        cur.execute(query, values)
-
-        questions = cur.fetchall()
-
-        selected = random.sample(
-            questions,
-            min(number, len(questions))
-        )
-
-        if selected:
-
-            st.subheader("QUESTION PAPER")
-
-            total = 0
-
-            for i, (q, marks) in enumerate(
-                selected, 1
-            ):
-
-                st.write(f"{i}. {q}")
-                st.write(f"Marks: {marks}")
-
-                total += marks
-
-            st.success(f"Total Marks: {total}")
-
-            paper = "\n".join(
-                f"{i}. {q} ({m} Marks)"
-                for i, (q, m) in enumerate(
-                    selected, 1
-                )
-            )
-
-            st.download_button(
-                "Download Question Paper",
-                paper,
-                file_name="question_paper.txt"
-            )
-
+    if st.button("Save Content"):
+        if content.strip():
+            st.success("Content entered successfully.")
         else:
-            st.warning("No questions found!")
-
-# MODULE 3: ACTIVITY BANK
-
-elif menu == "Activity Bank":
-
-    st.header("Add Classroom Activity")
-
-    cls = st.selectbox(
-        "Class",
-        ["8th", "9th", "10th"]
-    )
-
-    subject = st.text_input("Subject")
-
-    unit = st.text_input("Unit Name")
-
-    title = st.text_input("Activity Title")
-
-    description = st.text_area(
-        "Activity Instructions"
-    )
-
-    assessment = st.text_area(
-        "Assessment Questions"
-    )
-
-    rubric = st.text_area(
-        "Assessment Rubrics"
-    )
-
-    if st.button("Save Activity"):
-
-        cur.execute("""
-        INSERT INTO activities
-        (class, subject, unit, title,
-        description, assessment, rubric)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-        """, (
-            cls, subject, unit, title,
-            description, assessment, rubric
-        ))
-
-        conn.commit()
-
-        st.success("Activity Saved Successfully!")
-
-# MODULE 4: ACTIVITY ASSESSMENT
-
-elif menu == "Activity Assessment":
-
-    st.header("Activity & Assessment Generator")
-
-    cls = st.selectbox(
-        "Select Class",
-        ["8th", "9th", "10th"]
-    )
-
-    subject = st.text_input("Enter Subject")
-
-    unit = st.text_input("Enter Unit")
-
-    if st.button("Search Activity"):
-
-        cur.execute("""
-        SELECT title, description,
-        assessment, rubric
-        FROM activities
-        WHERE class=? AND subject=? AND unit=?
-        """, (cls, subject, unit))
-
-        results = cur.fetchall()
-
-        if results:
-
-            for title, desc, assess, rubric in results:
-
-                st.subheader(title)
-
-                st.write("Activity:")
-                st.write(desc)
-
-                st.write("Assessment Questions:")
-                st.write(assess)
-
-                st.write("Assessment Rubrics:")
-                st.write(rubric)
-
-        else:
-            st.warning("No Activity Found!")
+            st.warning("Please enter educational content.")
