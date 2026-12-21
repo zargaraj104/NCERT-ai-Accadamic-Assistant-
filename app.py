@@ -1,4 +1,10 @@
 import streamlit as st
+import json
+import os
+
+# ---------------------------------
+# PAGE CONFIGURATION
+# ---------------------------------
 
 st.set_page_config(
     page_title="AI Educational Resource System",
@@ -9,6 +15,28 @@ st.set_page_config(
 st.title("📚 AI-Based Educational Resource Generation System")
 
 st.sidebar.title("Navigation")
+
+# ---------------------------------
+# LOAD CHAPTER DATA
+# ---------------------------------
+
+chapters_data = {}
+
+if os.path.exists("chapters.json"):
+
+    try:
+        with open("chapters.json", "r", encoding="utf-8") as file:
+            chapters_data = json.load(file)
+
+    except json.JSONDecodeError:
+        st.error("Error reading chapters.json file.")
+
+else:
+    st.warning("chapters.json file not found.")
+
+# ---------------------------------
+# NAVIGATION
+# ---------------------------------
 
 menu = st.sidebar.selectbox(
     "Select Module",
@@ -23,10 +51,25 @@ menu = st.sidebar.selectbox(
     ]
 )
 
+# ---------------------------------
+# HOME
+# ---------------------------------
+
 if menu == "Home":
 
     st.header("Welcome to the Educational Resource Generation System")
-    st.write("Educational Support for Teachers of Classes VI–VIII")
+
+    st.write(
+        "Educational Support for Teachers of Classes VI–VIII"
+    )
+
+    st.info(
+        "AI-Based Educational Resource Generation for NCERT Curriculum"
+    )
+
+# ---------------------------------
+# QUESTION PAPER GENERATOR
+# ---------------------------------
 
 elif menu == "Question Paper Generator":
 
@@ -37,6 +80,7 @@ elif menu == "Question Paper Generator":
     col1, col2 = st.columns(2)
 
     with col1:
+
         class_name = st.selectbox(
             "Select Class",
             ["Class VI", "Class VII", "Class VIII"]
@@ -44,12 +88,66 @@ elif menu == "Question Paper Generator":
 
         subject = st.selectbox(
             "Select Subject",
-            ["English", "Urdu", "Mathematics", "Science", "Social Studies"]
+            [
+                "English",
+                "Urdu",
+                "Mathematics",
+                "Science",
+                "Social Studies"
+            ]
         )
 
-        chapter = st.text_input("Enter Chapter / Unit Name")
+        # Convert class name into JSON class number
+
+        class_number = {
+            "Class VI": "6",
+            "Class VII": "7",
+            "Class VIII": "8"
+        }
+
+        selected_class = class_number[class_name]
+
+        # Match Social Studies with Social Science in JSON
+
+        subject_key = (
+            "Social Science"
+            if subject == "Social Studies"
+            else subject
+        )
+
+        # Get chapters automatically
+
+        subject_chapters = (
+            chapters_data
+            .get(selected_class, {})
+            .get(subject_key, [])
+        )
+
+        if subject_chapters:
+
+            chapter = st.selectbox(
+                "Select Chapter / Unit",
+                subject_chapters
+            )
+
+        else:
+
+            chapter = st.text_input(
+                "Enter Chapter / Unit Name"
+            )
+
+            if selected_class == "8":
+                st.info(
+                    "Class VIII chapter data has not been added yet."
+                )
+
+            else:
+                st.info(
+                    "No chapter data available for this subject."
+                )
 
     with col2:
+
         total_marks = st.selectbox(
             "Total Marks",
             [20, 30, 40, 50, 60, 80, 100]
@@ -57,27 +155,46 @@ elif menu == "Question Paper Generator":
 
         duration = st.selectbox(
             "Time Duration",
-            ["30 Minutes", "1 Hour", "1.5 Hours", "2 Hours", "3 Hours"]
+            [
+                "30 Minutes",
+                "1 Hour",
+                "1.5 Hours",
+                "2 Hours",
+                "3 Hours"
+            ]
         )
 
         difficulty = st.selectbox(
             "Difficulty Level",
-            ["Easy", "Moderate", "Difficult", "Mixed"]
+            [
+                "Easy",
+                "Moderate",
+                "Difficult",
+                "Mixed"
+            ]
         )
 
     st.divider()
+
+    # ---------------------------------
+    # QUESTION DISTRIBUTION
+    # ---------------------------------
 
     st.subheader("Step 2: Question Distribution")
 
     question_mode = st.radio(
         "Select Question Type",
-        ["Individual Questions", "Mixed Questions"],
+        [
+            "Individual Questions",
+            "Mixed Questions"
+        ],
         horizontal=True
     )
 
     col1, col2, col3 = st.columns(3)
 
     with col1:
+
         mcq = st.number_input(
             "Number of MCQs",
             min_value=0,
@@ -86,6 +203,7 @@ elif menu == "Question Paper Generator":
         )
 
     with col2:
+
         short = st.number_input(
             "Short Answer Questions",
             min_value=0,
@@ -94,6 +212,7 @@ elif menu == "Question Paper Generator":
         )
 
     with col3:
+
         long = st.number_input(
             "Long Answer Questions",
             min_value=0,
@@ -102,6 +221,10 @@ elif menu == "Question Paper Generator":
         )
 
     st.divider()
+
+    # ---------------------------------
+    # MARKS DISTRIBUTION
+    # ---------------------------------
 
     st.subheader("Step 3: Marks Distribution")
 
@@ -127,12 +250,15 @@ elif menu == "Question Paper Generator":
     )
 
     calculated_marks = (
-        mcq * mcq_marks +
-        short * short_marks +
-        long * long_marks
+        mcq * mcq_marks
+        + short * short_marks
+        + long * long_marks
     )
 
-    st.metric("Calculated Total Marks", calculated_marks)
+    st.metric(
+        "Calculated Total Marks",
+        calculated_marks
+    )
 
     if calculated_marks == total_marks:
 
@@ -147,52 +273,40 @@ elif menu == "Question Paper Generator":
 
     st.divider()
 
+    # ---------------------------------
+    # GENERATE QUESTION PAPER
+    # ---------------------------------
+
     if st.button("Generate Question Paper"):
 
         if not chapter.strip():
 
-            st.error("Please enter a chapter or unit name.")
+            st.error(
+                "Please select or enter a chapter."
+            )
 
         elif mcq + short + long == 0:
 
-            st.error("Please select at least one question.")
+            st.error(
+                "Please select at least one question."
+            )
 
         elif calculated_marks != total_marks:
 
-            st.error("Please correct the marks distribution.")
-
-        else:
-
-            st.success("Question paper settings are ready!")
-
-            st.write("Class:", class_name)
-            st.write("Subject:", subject)
-            st.write("Chapter:", chapter)
-            st.write("Difficulty:", difficulty)
-            st.write("Total Marks:", total_marks)
-
-            st.info(
-                "AI question generation will be connected in the next step."
+            st.error(
+                "Please correct the marks distribution."
             )
 
-elif menu == "Activity Generator":
-    st.header("Activity Generator")
-
-elif menu == "Assessment Questions":
-    st.header("Assessment Questions")
-
-elif menu == "Assessment Rubrics":
-    st.header("Assessment Rubrics")
-
-elif menu == "HPC Support":
-    st.header("Holistic Progress Card Support")
-
-elif menu == "Add Educational Content":
-    st.header("Add Educational Content")
-    content = st.text_area("Enter Educational Content")
-
-    if st.button("Save Content"):
-        if content.strip():
-            st.success("Content entered successfully.")
         else:
-            st.warning("Please enter educational content.")
+
+            st.success(
+                "Question paper settings are ready!"
+            )
+
+            st.write("Class:", class_name)
+
+            st.write("Subject:", subject)
+
+            st.write("Chapter:", chapter)
+
+            st.write("Difficulty:", difficulty)
