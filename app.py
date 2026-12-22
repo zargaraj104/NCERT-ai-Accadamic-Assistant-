@@ -372,22 +372,23 @@ elif menu == "Question Paper Generator":
                 "Gemini AI is reading the NCERT textbook..."
             ):
 
-                chapter_content = get_chapter_content(
+                                chapter_content = get_chapter_content(
                     chapter,
                     subject_chapters
                 )
+
                 if chapter_content:
 
-    st.write(
-        "Extracted Chapter Text Length:",
-        len(chapter_content)
-    )
+                    st.write(
+                        "Extracted Chapter Text Length:",
+                        len(chapter_content)
+                    )
 
-    st.text_area(
-        "Extracted Chapter Content",
-        chapter_content,
-        height=400
-    )
+                    st.text_area(
+                        "Extracted Chapter Content",
+                        chapter_content,
+                        height=400
+                    )
 
                 if not chapter_content:
 
