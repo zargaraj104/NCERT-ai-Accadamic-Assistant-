@@ -366,7 +366,7 @@ elif menu == "Question Paper Generator":
                 "is configured for English."
             )
 
-                else:
+        else:
 
             with st.spinner(
                 "Gemini AI is reading the NCERT textbook..."
