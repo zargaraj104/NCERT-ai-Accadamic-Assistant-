@@ -366,18 +366,26 @@ elif menu == "Question Paper Generator":
                 "is configured for English."
             )
 
-        else:
+                else:
 
             with st.spinner(
                 "Gemini AI is reading the NCERT textbook..."
             ):
 
-                                chapter_content = get_chapter_content(
+                chapter_content = get_chapter_content(
                     chapter,
                     subject_chapters
                 )
 
-                if chapter_content:
+                if not chapter_content:
+
+                    st.error(
+                        "Chapter content could not be identified "
+                        "in the PDF. Please check the chapter title "
+                        "and PDF text extraction."
+                    )
+
+                else:
 
                     st.write(
                         "Extracted Chapter Text Length:",
@@ -389,16 +397,6 @@ elif menu == "Question Paper Generator":
                         chapter_content,
                         height=400
                     )
-
-                if not chapter_content:
-
-                    st.error(
-                        "Chapter content could not be identified "
-                        "in the PDF. Please check the chapter title "
-                        "and PDF text extraction."
-                    )
-
-                else:
 
                     prompt = f"""
 You are an expert NCERT school teacher.
