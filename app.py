@@ -1,6 +1,11 @@
 import streamlit as st
 import json
 import os
+import re
+
+from pypdf import PdfReader
+from google import genai
+
 
 # ---------------------------------
 # PAGE CONFIGURATION
@@ -16,6 +21,20 @@ st.title("📚 AI-Based Educational Resource Generation System")
 
 st.sidebar.title("Navigation")
 
+
+# ---------------------------------
+# GEMINI AI CONNECTION
+# ---------------------------------
+
+try:
+    API_KEY = st.secrets["GEMINI_API_KEY"]
+    client = genai.Client(api_key=API_KEY)
+
+except Exception:
+    client = None
+    st.error("Gemini API Key is not configured properly.")
+
+
 # ---------------------------------
 # LOAD CHAPTER DATA
 # ---------------------------------
@@ -28,11 +47,94 @@ if os.path.exists("chapters.json"):
         with open("chapters.json", "r", encoding="utf-8") as file:
             chapters_data = json.load(file)
 
-    except json.JSONDecodeError:
+    except Exception:
         st.error("Error reading chapters.json file.")
 
 else:
     st.warning("chapters.json file not found.")
+
+
+# ---------------------------------
+# READ NCERT TEXTBOOK PDF
+# ---------------------------------
+
+PDF_FILE = "English_Textbook.pdf"
+
+
+@st.cache_data
+def read_textbook():
+
+    if not os.path.exists(PDF_FILE):
+        return ""
+
+    reader = PdfReader(PDF_FILE)
+
+    pages = []
+
+    for page in reader.pages:
+
+        text = page.extract_text()
+
+        if text:
+            pages.append(text)
+
+    return "\n".join(pages)
+
+
+def normalize_text(text):
+
+    text = text.lower()
+
+    text = re.sub(r"[^a-z0-9 ]", " ", text)
+
+    return " ".join(text.split())
+
+
+def get_chapter_content(chapter, all_chapters):
+
+    textbook = read_textbook()
+
+    if not textbook:
+        return None
+
+    normalized_book = normalize_text(textbook)
+
+    normalized_chapter = normalize_text(chapter)
+
+    start = normalized_book.find(normalized_chapter)
+
+    if start == -1:
+        return None
+
+    start = start + len(normalized_chapter)
+
+    next_positions = []
+
+    for next_chapter in all_chapters:
+
+        if next_chapter == chapter:
+            continue
+
+        next_name = normalize_text(next_chapter)
+
+        if not next_name:
+            continue
+
+        position = normalized_book.find(next_name, start)
+
+        if position != -1:
+            next_positions.append(position)
+
+    if next_positions:
+
+        end = min(next_positions)
+
+    else:
+
+        end = len(normalized_book)
+
+    return normalized_book[start:end].strip()
+
 
 # ---------------------------------
 # NAVIGATION
@@ -51,6 +153,7 @@ menu = st.sidebar.selectbox(
     ]
 )
 
+
 # ---------------------------------
 # HOME
 # ---------------------------------
@@ -66,6 +169,7 @@ if menu == "Home":
     st.info(
         "AI-Based Educational Resource Generation for NCERT Curriculum"
     )
+
 
 # ---------------------------------
 # QUESTION PAPER GENERATOR
@@ -97,8 +201,6 @@ elif menu == "Question Paper Generator":
             ]
         )
 
-        # Convert class name into JSON class number
-
         class_number = {
             "Class VI": "6",
             "Class VII": "7",
@@ -107,15 +209,11 @@ elif menu == "Question Paper Generator":
 
         selected_class = class_number[class_name]
 
-        # Match Social Studies with Social Science in JSON
-
         subject_key = (
             "Social Science"
             if subject == "Social Studies"
             else subject
         )
-
-        # Get chapters automatically
 
         subject_chapters = (
             chapters_data
@@ -136,15 +234,9 @@ elif menu == "Question Paper Generator":
                 "Enter Chapter / Unit Name"
             )
 
-            if selected_class == "8":
-                st.info(
-                    "Class VIII chapter data has not been added yet."
-                )
-
-            else:
-                st.info(
-                    "No chapter data available for this subject."
-                )
+            st.info(
+                "Chapter data is not available for this subject."
+            )
 
     with col2:
 
@@ -176,20 +268,9 @@ elif menu == "Question Paper Generator":
 
     st.divider()
 
-    # ---------------------------------
     # QUESTION DISTRIBUTION
-    # ---------------------------------
 
     st.subheader("Step 2: Question Distribution")
-
-    question_mode = st.radio(
-        "Select Question Type",
-        [
-            "Individual Questions",
-            "Mixed Questions"
-        ],
-        horizontal=True
-    )
 
     col1, col2, col3 = st.columns(3)
 
@@ -197,56 +278,39 @@ elif menu == "Question Paper Generator":
 
         mcq = st.number_input(
             "Number of MCQs",
-            min_value=0,
-            max_value=50,
-            value=5
+            0, 50, 5
         )
 
     with col2:
 
         short = st.number_input(
             "Short Answer Questions",
-            min_value=0,
-            max_value=30,
-            value=3
+            0, 30, 3
         )
 
     with col3:
 
         long = st.number_input(
             "Long Answer Questions",
-            min_value=0,
-            max_value=20,
-            value=2
+            0, 20, 2
         )
 
     st.divider()
 
-    # ---------------------------------
     # MARKS DISTRIBUTION
-    # ---------------------------------
 
     st.subheader("Step 3: Marks Distribution")
 
     mcq_marks = st.number_input(
-        "Marks per MCQ",
-        min_value=1,
-        max_value=10,
-        value=1
+        "Marks per MCQ", 1, 10, 1
     )
 
     short_marks = st.number_input(
-        "Marks per Short Answer",
-        min_value=1,
-        max_value=20,
-        value=2
+        "Marks per Short Answer", 1, 20, 2
     )
 
     long_marks = st.number_input(
-        "Marks per Long Answer",
-        min_value=1,
-        max_value=30,
-        value=5
+        "Marks per Long Answer", 1, 30, 5
     )
 
     calculated_marks = (
@@ -277,36 +341,186 @@ elif menu == "Question Paper Generator":
     # GENERATE QUESTION PAPER
     # ---------------------------------
 
-    if st.button("Generate Question Paper"):
+    if st.button("🤖 Generate AI Question Paper"):
 
         if not chapter.strip():
 
-            st.error(
-                "Please select or enter a chapter."
-            )
+            st.error("Please select a chapter.")
 
         elif mcq + short + long == 0:
 
-            st.error(
-                "Please select at least one question."
-            )
+            st.error("Please select questions.")
 
         elif calculated_marks != total_marks:
 
+            st.error("Please correct marks distribution.")
+
+        elif client is None:
+
+            st.error("Gemini API connection is not available.")
+
+        elif subject != "English":
+
             st.error(
-                "Please correct the marks distribution."
+                "Currently, textbook-based AI generation "
+                "is configured for English."
             )
 
         else:
 
-            st.success(
-                "Question paper settings are ready!"
-            )
+            with st.spinner(
+                "Gemini AI is reading the NCERT textbook..."
+            ):
 
-            st.write("Class:", class_name)
+                chapter_content = get_chapter_content(
+                    chapter,
+                    subject_chapters
+                )
 
-            st.write("Subject:", subject)
+                if not chapter_content:
 
-            st.write("Chapter:", chapter)
+                    st.error(
+                        "Chapter content could not be identified "
+                        "in the PDF. Please check the chapter title "
+                        "and PDF text extraction."
+                    )
 
-            st.write("Difficulty:", difficulty)
+                else:
+
+                    prompt = f"""
+You are an expert NCERT school teacher.
+
+Prepare a question paper using ONLY the
+provided NCERT textbook chapter content.
+
+CLASS: {class_name}
+
+SUBJECT: {subject}
+
+CHAPTER: {chapter}
+
+DIFFICULTY: {difficulty}
+
+TIME: {duration}
+
+TOTAL MARKS: {total_marks}
+
+QUESTION DISTRIBUTION:
+
+MCQs: {mcq}
+Short Questions: {short}
+Long Questions: {long}
+
+MARKS:
+
+Each MCQ: {mcq_marks}
+Each Short Question: {short_marks}
+Each Long Question: {long_marks}
+
+INSTRUCTIONS:
+
+1. Generate exactly the requested number of questions.
+2. Questions must be based on the chapter.
+3. Avoid questions outside the supplied content.
+4. MCQs must have four options.
+5. Provide the correct answer for every MCQ.
+6. Provide answers for short and long questions.
+7. Include a marking scheme.
+8. Use clear school-level English.
+
+TEXTBOOK CONTENT:
+
+{chapter_content[:25000]}
+
+Prepare the question paper with proper headings.
+Include a separate ANSWER KEY.
+"""
+
+                    try:
+
+                        response = client.models.generate_content(
+                            model="gemini-2.5-flash",
+                            contents=prompt
+                        )
+
+                        generated_paper = response.text
+
+                        if generated_paper:
+
+                            st.session_state["paper"] = generated_paper
+
+                            st.success(
+                                "Question Paper Generated Successfully!"
+                            )
+
+                        else:
+
+                            st.error(
+                                "Gemini returned an empty response."
+                            )
+
+                    except Exception as e:
+
+                        st.error(
+                            f"Gemini AI Error: {str(e)}"
+                        )
+
+    # ---------------------------------
+    # DISPLAY QUESTION PAPER
+    # ---------------------------------
+
+    if "paper" in st.session_state:
+
+        st.divider()
+
+        st.header("📄 Generated Question Paper")
+
+        st.markdown(
+            st.session_state["paper"]
+        )
+
+        st.download_button(
+            label="⬇️ Download Question Paper",
+            data=st.session_state["paper"],
+            file_name="NCERT_Question_Paper.txt",
+            mime="text/plain"
+        )
+
+
+# ---------------------------------
+# OTHER MODULES
+# ---------------------------------
+
+elif menu == "Activity Generator":
+
+    st.header("🎯 Activity Generator")
+
+    st.info("AI Activity Generator development is coming next.")
+
+
+elif menu == "Assessment Questions":
+
+    st.header("📋 Assessment Questions")
+
+    st.info("Assessment Questions module is coming next.")
+
+
+elif menu == "Assessment Rubrics":
+
+    st.header("📊 Assessment Rubrics")
+
+    st.info("Assessment Rubrics module is coming next.")
+
+
+elif menu == "HPC Support":
+
+    st.header("📚 Holistic Progress Card Support")
+
+    st.info("HPC Support module is coming next.")
+
+
+elif menu == "Add Educational Content":
+
+    st.header("📖 Add Educational Content")
+
+    st.info("Educational Content Management module is coming next.")
