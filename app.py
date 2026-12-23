@@ -97,22 +97,42 @@ def get_chapter_content(chapter, all_chapters):
     if not textbook:
         return None
 
-    # Preserve original textbook lines
+    import re
+
+    # Normalize complete textbook
     lines = textbook.splitlines()
 
-    # Normalize chapter titles
     normalized_chapter = normalize_text(chapter)
+
+    if not normalized_chapter:
+        return None
 
     normalized_lines = [
         normalize_text(line) for line in lines
     ]
 
-    # Find actual chapter heading
+    # Find chapter heading
     start_index = -1
 
     for i, line in enumerate(normalized_lines):
 
+        if not line:
+            continue
+
+        # Exact match
         if line == normalized_chapter:
+
+            start_index = i
+            break
+
+        # Match heading with numbering
+        cleaned_line = re.sub(
+            r'^\s*(?:unit|chapter)?\s*\d+[\s.:)\-]*',
+            '',
+            line
+        ).strip()
+
+        if cleaned_line == normalized_chapter:
 
             start_index = i
             break
@@ -125,7 +145,7 @@ def get_chapter_content(chapter, all_chapters):
 
     for next_chapter in all_chapters:
 
-        if next_chapter == chapter:
+        if normalize_text(next_chapter) == normalized_chapter:
             continue
 
         next_name = normalize_text(next_chapter)
@@ -135,7 +155,18 @@ def get_chapter_content(chapter, all_chapters):
 
         for i in range(start_index + 1, len(lines)):
 
-            if normalized_lines[i] == next_name:
+            line = normalized_lines[i]
+
+            cleaned_line = re.sub(
+                r'^\s*(?:unit|chapter)?\s*\d+[\s.:)\-]*',
+                '',
+                line
+            ).strip()
+
+            if (
+                line == next_name
+                or cleaned_line == next_name
+            ):
 
                 next_chapter_positions.append(i)
                 break
@@ -149,12 +180,17 @@ def get_chapter_content(chapter, all_chapters):
 
         end_index = len(lines)
 
-    # Extract complete chapter
+    # Extract chapter content
     chapter_text = "\n".join(
-        lines[start_index + 1:end_index]
+        lines[start_index:end_index]
     )
 
-    return chapter_text.strip()
+    chapter_text = chapter_text.strip()
+
+    if not chapter_text:
+        return None
+
+    return chapter_text
 
 
 # ---------------------------------
