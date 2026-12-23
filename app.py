@@ -2,8 +2,9 @@ import streamlit as st
 import json
 import os
 import re
+import io
 
-from pypdf import PdfReader
+from difflib import SequenceMatcher
 from google import genai
 
 
@@ -27,12 +28,18 @@ st.sidebar.title("Navigation")
 # ---------------------------------
 
 try:
+
     API_KEY = st.secrets["GEMINI_API_KEY"]
+
     client = genai.Client(api_key=API_KEY)
 
 except Exception:
+
     client = None
-    st.error("Gemini API Key is not configured properly.")
+
+    st.error(
+        "Gemini API Key is not configured properly."
+    )
 
 
 # ---------------------------------
@@ -44,150 +51,356 @@ chapters_data = {}
 if os.path.exists("chapters.json"):
 
     try:
-        with open("chapters.json", "r", encoding="utf-8") as file:
+
+        with open(
+            "chapters.json",
+            "r",
+            encoding="utf-8"
+        ) as file:
+
             chapters_data = json.load(file)
 
     except Exception:
+
         st.error("Error reading chapters.json file.")
 
 else:
+
     st.warning("chapters.json file not found.")
 
 
 # ---------------------------------
-# READ NCERT TEXTBOOK PDF
+# PDF CONFIGURATION
 # ---------------------------------
 
 PDF_FILE = "English_Textbook.pdf"
 
 
-@st.cache_data
+# ---------------------------------
+# READ TEXTBOOK WITH OCR SUPPORT
+# ---------------------------------
+
+@st.cache_data(show_spinner=False)
 def read_textbook():
 
     if not os.path.exists(PDF_FILE):
+
         return ""
 
-    reader = PdfReader(PDF_FILE)
+    try:
+
+        import fitz
+
+        from PIL import Image
+
+        import pytesseract
+
+    except ImportError as e:
+
+        st.error(
+            f"Required PDF/OCR package is missing: {e}"
+        )
+
+        return ""
 
     pages = []
 
-    for page in reader.pages:
+    try:
 
-        text = page.extract_text()
+        doc = fitz.open(PDF_FILE)
 
-        if text:
-            pages.append(text)
+        for page_number, page in enumerate(doc):
 
-    return "\n".join(pages)
+            # ---------------------------------
+            # NORMAL PDF TEXT EXTRACTION
+            # ---------------------------------
 
+            text = page.get_text("text").strip()
+
+            # ---------------------------------
+            # OCR FOR SCANNED PAGES
+            # ---------------------------------
+
+            if len(text) < 50:
+
+                try:
+
+                    pix = page.get_pixmap(
+                        matrix=fitz.Matrix(2, 2),
+                        alpha=False
+                    )
+
+                    image = Image.open(
+                        io.BytesIO(
+                            pix.tobytes("png")
+                        )
+                    )
+
+                    text = pytesseract.image_to_string(
+                        image,
+                        lang="eng",
+                        config="--oem 3 --psm 6"
+                    )
+
+                except Exception as e:
+
+                    st.warning(
+                        f"OCR failed on page "
+                        f"{page_number + 1}: {e}"
+                    )
+
+            if text.strip():
+
+                pages.append(
+                    f"\n--- PAGE {page_number + 1} ---\n"
+                    + text.strip()
+                )
+
+        doc.close()
+
+        return "\n".join(pages)
+
+    except Exception as e:
+
+        st.error(
+            f"PDF reading error: {str(e)}"
+        )
+
+        return ""
+
+
+# ---------------------------------
+# NORMALIZE TEXT
+# ---------------------------------
 
 def normalize_text(text):
 
-    text = text.lower()
+    text = str(text).lower()
 
-    text = re.sub(r"[^a-z0-9 ]", " ", text)
+    text = re.sub(
+        r"[^a-z0-9 ]",
+        " ",
+        text
+    )
 
     return " ".join(text.split())
 
+
+# ---------------------------------
+# CLEAN CHAPTER HEADING
+# ---------------------------------
+
+def clean_heading(text):
+
+    text = normalize_text(text)
+
+    text = re.sub(
+        r"^(unit|chapter)\s*\d+\s*",
+        "",
+        text
+    )
+
+    text = re.sub(
+        r"^\d+\s*",
+        "",
+        text
+    )
+
+    return text.strip()
+
+
+# ---------------------------------
+# FIND CHAPTER HEADING POSITIONS
+# ---------------------------------
+
+def find_heading_positions(lines, chapter):
+
+    target = clean_heading(chapter)
+
+    if not target:
+
+        return []
+
+    positions = []
+
+    for i in range(len(lines)):
+
+        # Check up to three consecutive lines
+        combined = ""
+
+        for j in range(i, min(i + 3, len(lines))):
+
+            current_line = clean_heading(lines[j])
+
+            if current_line:
+
+                combined += " " + current_line
+
+            combined = combined.strip()
+
+            if not combined:
+
+                continue
+
+            similarity = SequenceMatcher(
+                None,
+                target,
+                combined
+            ).ratio()
+
+            # Exact or strong fuzzy matching
+            if (
+
+                combined == target
+
+                or combined.startswith(target)
+
+                or (
+                    target in combined
+                    and len(combined) <= len(target) + 20
+                )
+
+                or similarity >= 0.82
+
+            ):
+
+                positions.append(i)
+
+                break
+
+    return sorted(set(positions))
+
+
+# ---------------------------------
+# GET CHAPTER CONTENT
+# ---------------------------------
 
 def get_chapter_content(chapter, all_chapters):
 
     textbook = read_textbook()
 
     if not textbook:
+
         return None
 
-    import re
-
-    # Normalize complete textbook
     lines = textbook.splitlines()
 
-    normalized_chapter = normalize_text(chapter)
+    normalized_chapter = clean_heading(chapter)
 
     if not normalized_chapter:
+
         return None
 
-    normalized_lines = [
-        normalize_text(line) for line in lines
-    ]
+    # ---------------------------------
+    # FIND SELECTED CHAPTER
+    # ---------------------------------
 
-    # Find chapter heading
-    start_index = -1
+    chapter_positions = find_heading_positions(
+        lines,
+        chapter
+    )
 
-    for i, line in enumerate(normalized_lines):
+    if not chapter_positions:
 
-        if not line:
-            continue
-
-        # Exact match
-        if line == normalized_chapter:
-
-            start_index = i
-            break
-
-        # Match heading with numbering
-        cleaned_line = re.sub(
-            r'^\s*(?:unit|chapter)?\s*\d+[\s.:)\-]*',
-            '',
-            line
-        ).strip()
-
-        if cleaned_line == normalized_chapter:
-
-            start_index = i
-            break
-
-    if start_index == -1:
         return None
 
-    # Find next chapter heading
-    next_chapter_positions = []
+    # ---------------------------------
+    # FIND ALL OTHER CHAPTERS
+    # ---------------------------------
+
+    other_chapter_positions = {}
 
     for next_chapter in all_chapters:
 
-        if normalize_text(next_chapter) == normalized_chapter:
+        if clean_heading(next_chapter) == normalized_chapter:
+
             continue
 
-        next_name = normalize_text(next_chapter)
+        positions = find_heading_positions(
+            lines,
+            next_chapter
+        )
 
-        if not next_name:
-            continue
+        if positions:
 
-        for i in range(start_index + 1, len(lines)):
+            other_chapter_positions[
+                next_chapter
+            ] = positions
 
-            line = normalized_lines[i]
+    # ---------------------------------
+    # FIND BEST CHAPTER START
+    # ---------------------------------
 
-            cleaned_line = re.sub(
-                r'^\s*(?:unit|chapter)?\s*\d+[\s.:)\-]*',
-                '',
-                line
-            ).strip()
+    best_start = None
 
-            if (
-                line == next_name
-                or cleaned_line == next_name
-            ):
+    best_span = -1
 
-                next_chapter_positions.append(i)
-                break
+    for candidate_start in chapter_positions:
 
-    # Determine chapter ending
-    if next_chapter_positions:
+        next_positions = []
 
-        end_index = min(next_chapter_positions)
+        for positions in other_chapter_positions.values():
+
+            for position in positions:
+
+                if position > candidate_start:
+
+                    next_positions.append(position)
+
+        if next_positions:
+
+            candidate_end = min(next_positions)
+
+        else:
+
+            candidate_end = len(lines)
+
+        span = candidate_end - candidate_start
+
+        if span > best_span:
+
+            best_span = span
+
+            best_start = candidate_start
+
+    if best_start is None:
+
+        return None
+
+    # ---------------------------------
+    # FIND NEXT CHAPTER
+    # ---------------------------------
+
+    next_positions = []
+
+    for positions in other_chapter_positions.values():
+
+        for position in positions:
+
+            if position > best_start:
+
+                next_positions.append(position)
+
+    if next_positions:
+
+        end_index = min(next_positions)
 
     else:
 
         end_index = len(lines)
 
-    # Extract chapter content
+    # ---------------------------------
+    # EXTRACT COMPLETE CHAPTER
+    # ---------------------------------
+
     chapter_text = "\n".join(
-        lines[start_index:end_index]
+        lines[best_start:end_index]
     )
 
     chapter_text = chapter_text.strip()
 
     if not chapter_text:
+
         return None
 
     return chapter_text
@@ -217,14 +430,17 @@ menu = st.sidebar.selectbox(
 
 if menu == "Home":
 
-    st.header("Welcome to the Educational Resource Generation System")
+    st.header(
+        "Welcome to the Educational Resource Generation System"
+    )
 
     st.write(
         "Educational Support for Teachers of Classes VI–VIII"
     )
 
     st.info(
-        "AI-Based Educational Resource Generation for NCERT Curriculum"
+        "AI-Based Educational Resource Generation "
+        "for NCERT Curriculum"
     )
 
 
@@ -244,7 +460,11 @@ elif menu == "Question Paper Generator":
 
         class_name = st.selectbox(
             "Select Class",
-            ["Class VI", "Class VII", "Class VIII"]
+            [
+                "Class VI",
+                "Class VII",
+                "Class VIII"
+            ]
         )
 
         subject = st.selectbox(
@@ -299,7 +519,15 @@ elif menu == "Question Paper Generator":
 
         total_marks = st.selectbox(
             "Total Marks",
-            [20, 30, 40, 50, 60, 80, 100]
+            [
+                20,
+                30,
+                40,
+                50,
+                60,
+                80,
+                100
+            ]
         )
 
         duration = st.selectbox(
@@ -325,7 +553,9 @@ elif menu == "Question Paper Generator":
 
     st.divider()
 
+    # ---------------------------------
     # QUESTION DISTRIBUTION
+    # ---------------------------------
 
     st.subheader("Step 2: Question Distribution")
 
@@ -335,39 +565,56 @@ elif menu == "Question Paper Generator":
 
         mcq = st.number_input(
             "Number of MCQs",
-            0, 50, 5
+            0,
+            50,
+            5
         )
 
     with col2:
 
         short = st.number_input(
             "Short Answer Questions",
-            0, 30, 3
+            0,
+            30,
+            3
         )
 
     with col3:
 
         long = st.number_input(
             "Long Answer Questions",
-            0, 20, 2
+            0,
+            20,
+            2
         )
 
     st.divider()
 
+    # ---------------------------------
     # MARKS DISTRIBUTION
+    # ---------------------------------
 
     st.subheader("Step 3: Marks Distribution")
 
     mcq_marks = st.number_input(
-        "Marks per MCQ", 1, 10, 1
+        "Marks per MCQ",
+        1,
+        10,
+        1
     )
 
     short_marks = st.number_input(
-        "Marks per Short Answer", 1, 20, 2
+        "Marks per Short Answer",
+        1,
+        20,
+        2
     )
 
     long_marks = st.number_input(
-        "Marks per Long Answer", 1, 30, 5
+        "Marks per Long Answer",
+        1,
+        30,
+        5
     )
 
     calculated_marks = (
@@ -383,7 +630,9 @@ elif menu == "Question Paper Generator":
 
     if calculated_marks == total_marks:
 
-        st.success("Marks distribution is valid.")
+        st.success(
+            "Marks distribution is valid."
+        )
 
     else:
 
@@ -398,23 +647,33 @@ elif menu == "Question Paper Generator":
     # GENERATE QUESTION PAPER
     # ---------------------------------
 
-    if st.button("🤖 Generate AI Question Paper"):
+    if st.button(
+        "🤖 Generate AI Question Paper"
+    ):
 
         if not chapter.strip():
 
-            st.error("Please select a chapter.")
+            st.error(
+                "Please select a chapter."
+            )
 
         elif mcq + short + long == 0:
 
-            st.error("Please select questions.")
+            st.error(
+                "Please select questions."
+            )
 
         elif calculated_marks != total_marks:
 
-            st.error("Please correct marks distribution.")
+            st.error(
+                "Please correct marks distribution."
+            )
 
         elif client is None:
 
-            st.error("Gemini API connection is not available.")
+            st.error(
+                "Gemini API connection is not available."
+            )
 
         elif subject != "English":
 
@@ -438,11 +697,15 @@ elif menu == "Question Paper Generator":
 
                     st.error(
                         "Chapter content could not be identified "
-                        "in the PDF. Please check the chapter title "
-                        "and PDF text extraction."
+                        "in the PDF. Please check the PDF extraction "
+                        "and chapter heading."
                     )
 
                 else:
+
+                    st.success(
+                        "Chapter content extracted successfully!"
+                    )
 
                     st.write(
                         "Extracted Chapter Text Length:",
@@ -455,11 +718,16 @@ elif menu == "Question Paper Generator":
                         height=400
                     )
 
+                    # ---------------------------------
+                    # GEMINI PROMPT
+                    # ---------------------------------
+
                     prompt = f"""
+
 You are an expert NCERT school teacher.
 
-Prepare a question paper using ONLY the
-provided NCERT textbook chapter content.
+Prepare a complete question paper using ONLY
+the supplied NCERT textbook chapter content.
 
 CLASS: {class_name}
 
@@ -476,33 +744,58 @@ TOTAL MARKS: {total_marks}
 QUESTION DISTRIBUTION:
 
 MCQs: {mcq}
+
 Short Questions: {short}
+
 Long Questions: {long}
 
 MARKS:
 
 Each MCQ: {mcq_marks}
+
 Each Short Question: {short_marks}
+
 Each Long Question: {long_marks}
 
 INSTRUCTIONS:
 
 1. Generate exactly the requested number of questions.
-2. Questions must be based on the chapter.
-3. Avoid questions outside the supplied content.
-4. MCQs must have four options.
-5. Provide the correct answer for every MCQ.
-6. Provide answers for short and long questions.
-7. Include a marking scheme.
-8. Use clear school-level English.
+
+2. Cover the entire supplied chapter.
+
+3. Do not generate generic questions.
+
+4. Do not introduce information outside the textbook.
+
+5. MCQs must contain four options.
+
+6. Provide correct answers for all MCQs.
+
+7. Provide answers for short questions.
+
+8. Provide detailed answers for long questions.
+
+9. Include a marking scheme.
+
+10. Use clear school-level English.
+
+11. Avoid repeating questions.
+
+12. Maintain the selected difficulty level.
 
 TEXTBOOK CONTENT:
 
-{chapter_content[:25000]}
+{chapter_content}
 
-Prepare the question paper with proper headings.
+Prepare the complete question paper.
+
 Include a separate ANSWER KEY.
+
 """
+
+                    # ---------------------------------
+                    # GEMINI GENERATION
+                    # ---------------------------------
 
                     try:
 
@@ -515,7 +808,9 @@ Include a separate ANSWER KEY.
 
                         if generated_paper:
 
-                            st.session_state["paper"] = generated_paper
+                            st.session_state["paper"] = (
+                                generated_paper
+                            )
 
                             st.success(
                                 "Question Paper Generated Successfully!"
@@ -541,7 +836,9 @@ Include a separate ANSWER KEY.
 
         st.divider()
 
-        st.header("📄 Generated Question Paper")
+        st.header(
+            "📄 Generated Question Paper"
+        )
 
         st.markdown(
             st.session_state["paper"]
@@ -563,32 +860,42 @@ elif menu == "Activity Generator":
 
     st.header("🎯 Activity Generator")
 
-    st.info("AI Activity Generator development is coming next.")
+    st.info(
+        "AI Activity Generator development is coming next."
+    )
 
 
 elif menu == "Assessment Questions":
 
     st.header("📋 Assessment Questions")
 
-    st.info("Assessment Questions module is coming next.")
+    st.info(
+        "Assessment Questions module is coming next."
+    )
 
 
 elif menu == "Assessment Rubrics":
 
     st.header("📊 Assessment Rubrics")
 
-    st.info("Assessment Rubrics module is coming next.")
+    st.info(
+        "Assessment Rubrics module is coming next."
+    )
 
 
 elif menu == "HPC Support":
 
     st.header("📚 Holistic Progress Card Support")
 
-    st.info("HPC Support module is coming next.")
+    st.info(
+        "HPC Support module is coming next."
+    )
 
 
 elif menu == "Add Educational Content":
 
     st.header("📖 Add Educational Content")
 
-    st.info("Educational Content Management module is coming next.")
+    st.info(
+        "Educational Content Management module is coming next."
+    )
