@@ -97,18 +97,31 @@ def get_chapter_content(chapter, all_chapters):
     if not textbook:
         return None
 
-    normalized_book = normalize_text(textbook)
+    # Preserve original textbook lines
+    lines = textbook.splitlines()
 
+    # Normalize chapter titles
     normalized_chapter = normalize_text(chapter)
 
-    start = normalized_book.find(normalized_chapter)
+    normalized_lines = [
+        normalize_text(line) for line in lines
+    ]
 
-    if start == -1:
+    # Find actual chapter heading
+    start_index = -1
+
+    for i, line in enumerate(normalized_lines):
+
+        if line == normalized_chapter:
+
+            start_index = i
+            break
+
+    if start_index == -1:
         return None
 
-    start = start + len(normalized_chapter)
-
-    next_positions = []
+    # Find next chapter heading
+    next_chapter_positions = []
 
     for next_chapter in all_chapters:
 
@@ -120,20 +133,28 @@ def get_chapter_content(chapter, all_chapters):
         if not next_name:
             continue
 
-        position = normalized_book.find(next_name, start)
+        for i in range(start_index + 1, len(lines)):
 
-        if position != -1:
-            next_positions.append(position)
+            if normalized_lines[i] == next_name:
 
-    if next_positions:
+                next_chapter_positions.append(i)
+                break
 
-        end = min(next_positions)
+    # Determine chapter ending
+    if next_chapter_positions:
+
+        end_index = min(next_chapter_positions)
 
     else:
 
-        end = len(normalized_book)
+        end_index = len(lines)
 
-    return normalized_book[start:end].strip()
+    # Extract complete chapter
+    chapter_text = "\n".join(
+        lines[start_index + 1:end_index]
+    )
+
+    return chapter_text.strip()
 
 
 # ---------------------------------
