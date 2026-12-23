@@ -5,3 +5,6 @@ reportlab
 google-genai
 pypdf
 faiss-cpu
+PyMuPDF
+pytesseract
+Pillow
