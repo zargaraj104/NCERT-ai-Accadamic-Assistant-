@@ -17,6 +17,19 @@ st.set_page_config(
     page_icon="📚",
     layout="wide"
 )
+st.markdown(
+    """
+    <style>
+
+    [data-testid="stSidebar"] {
+        min-width: 20% !important;
+        max-width: 20% !important;
+    }
+
+    </style>
+    """,
+    unsafe_allow_html=True
+)
 
 st.title("📚 AI-Based Educational Resource Generation System")
 
