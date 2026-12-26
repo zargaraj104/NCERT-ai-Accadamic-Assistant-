@@ -1,3 +1,4 @@
+
 {
   "6": {
     "Science": [
@@ -155,6 +156,23 @@
       "Hamare Khel",
       "Jhalkari Bai",
       "Digital Technology"
+    ]
+  },
+  "8": {
+    "Mathematics": [
+      "Rational Numbers",
+      "Linear Equations in One Variable",
+      "Understanding Quadrilaterals",
+      "Data Handling",
+      "Squares and Square Roots",
+      "Cubes and Cube Roots",
+      "Comparing Quantities",
+      "Algebraic Expressions and Identities",
+      "Mensuration",
+      "Exponents and Powers",
+      "Direct and Inverse Proportion",
+      "Factorisation",
+      "Introduction to Graphs"
     ]
   }
 }
